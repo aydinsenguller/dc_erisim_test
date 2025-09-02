@@ -1,0 +1,45 @@
+
+# ==========================
+# DC Erişim Testi Scripti
+# ==========================
+
+$DCs = @("x.local", "x.local", "x.local")
+
+Write-Host "=== DNS ve LDAP Erişimi Testi ===`n"
+
+foreach ($dc in $DCs) {
+    Write-Host "`n--- $dc ---"
+
+    # DNS çözümleme testi
+    try {
+        $resolved = [System.Net.Dns]::GetHostAddresses($dc)
+        Write-Host "DNS Çözümleme: $($resolved.IPAddressToString)" -ForegroundColor Green
+    } catch {
+        Write-Host "DNS çözümleme başarısız!" -ForegroundColor Red
+    }
+
+    # LDAP port testi
+    try {
+        $result = Test-NetConnection -ComputerName $dc -Port 389
+        if ($result.TcpTestSucceeded) {
+            Write-Host "LDAP Bağlantısı (389): BAŞARILI" -ForegroundColor Green
+        } else {
+            Write-Host "LDAP Bağlantısı (389): BAŞARISIZ" -ForegroundColor Red
+        }
+    } catch {
+        Write-Host "LDAP bağlantı testinde hata oluştu!" -ForegroundColor Red
+    }
+}
+
+# WinHTTP Proxy Kontrolü
+Write-Host "`n=== WinHTTP Proxy Ayarı ==="
+$proxy = netsh winhttp show proxy
+Write-Output $proxy
+
+# DNS Server listesi
+Write-Host "`n=== DNS Sunucu Listesi ==="
+Get-DnsClientServerAddress | Where-Object {$_.AddressFamily -eq 'IPv4'} | Format-Table InterfaceAlias, ServerAddresses -AutoSize
+
+# Bağlanılan DC
+Write-Host "`n=== Bağlı Olunan Domain Controller ==="
+nltest /dsgetdc:x.local
